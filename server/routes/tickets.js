@@ -119,6 +119,31 @@ const buildOrderFromPayment = async ({ reference, paymentData, eventIdFallback, 
     throw new Error('Paid amount is lower than expected total');
   }
 
+  return createOrderWithTickets({
+    reference,
+    event,
+    ticketType,
+    quantity,
+    buyerName,
+    buyerEmail,
+    buyerWhatsapp,
+    issuedAt: new Date(paymentData.paid_at || Date.now()),
+  });
+};
+
+// Creates the order + one ticket per admission and emails them. Shared by paid
+// (Paystack-verified) purchases and free registrations.
+const createOrderWithTickets = async ({
+  reference,
+  event,
+  ticketType,
+  quantity,
+  buyerName,
+  buyerEmail,
+  buyerWhatsapp,
+  issuedAt,
+}) => {
+  const totalAmount = ticketType.price * quantity;
   const ownerUser = await User.findOne({ email: buyerEmail }).select('_id');
 
   const createdOrder = await Order.create({
@@ -150,7 +175,7 @@ const buildOrderFromPayment = async ({ reference, paymentData, eventIdFallback, 
     whatsapp: buyerWhatsapp,
     paymentStatus: 'completed',
     paymentReference: reference,
-    paymentTime: new Date(paymentData.paid_at || Date.now()),
+    paymentTime: issuedAt,
   }));
 
   const createdTickets = await Ticket.insertMany(ticketPayloads);
@@ -201,6 +226,9 @@ router.post('/purchase/:eventId', async (req, res) => {
     const event = await Event.findById(req.params.eventId);
     if (!event || !event.hasTicketing) {
       return res.status(404).json({ message: 'Event or ticketing not found' });
+    }
+    if (event.isFreeRegistration) {
+      return res.status(400).json({ message: 'This is a free event - use free registration instead' });
     }
 
     const ticketType = event.tickets.find((ticket) => ticket.name === ticketTypeName);
@@ -253,6 +281,85 @@ router.post('/purchase/:eventId', async (req, res) => {
   } catch (error) {
     console.error('[TICKET] Payment initialization error:', error.message);
     return res.status(500).json({ message: 'Server error during payment initialization' });
+  }
+});
+
+// Repeat registrations never reveal the existing order (anyone can type an email);
+// the entry pass is re-sent to the registered inbox instead.
+const resendExistingRegistration = async (existingOrder) => {
+  try {
+    const tickets = await ensureOrderTickets(existingOrder);
+    await sendOrderTicketsEmail(existingOrder, tickets);
+  } catch (emailError) {
+    console.error('[TICKET] Registration resend error:', emailError.message);
+  }
+  return {
+    success: true,
+    alreadyRegistered: true,
+    message: 'This email is already registered for this event. We have re-sent your entry pass to your inbox.',
+  };
+};
+
+// @desc    Register for a free event (no payment, one registration per email)
+// @route   POST /api/tickets/register/:eventId
+// @access  Public
+router.post('/register/:eventId', async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const email = String(req.body.email || '').toLowerCase().trim();
+  const whatsapp = String(req.body.whatsapp || '').trim();
+  // Deterministic reference: the unique index on Order.paymentReference blocks duplicate registrations
+  const reference = `FREE-${req.params.eventId}-${email}`;
+
+  try {
+    if (!name || !email || !whatsapp) {
+      return res.status(400).json({ message: 'Name, email and phone number are required' });
+    }
+    if (!/\S+@\S+\.\S+/.test(email)) {
+      return res.status(400).json({ message: 'Please enter a valid email address' });
+    }
+
+    const event = await Event.findById(req.params.eventId);
+    if (!event || !event.isFreeRegistration) {
+      return res.status(404).json({ message: 'Free registration is not available for this event' });
+    }
+
+    const existingOrder = await Order.findOne({ paymentReference: reference });
+    if (existingOrder) {
+      return res.json(await resendExistingRegistration(existingOrder));
+    }
+
+    const ticketType = event.tickets[0] || { name: 'Free Registration', price: 0 };
+    const { order, tickets } = await createOrderWithTickets({
+      reference,
+      event,
+      ticketType: { name: ticketType.name, price: 0 },
+      quantity: 1,
+      buyerName: name,
+      buyerEmail: email,
+      buyerWhatsapp: whatsapp,
+      issuedAt: new Date(),
+    });
+
+    return res.json({
+      success: true,
+      orderId: order._id,
+      ticketIds: tickets.map((ticket) => ticket.ticketId),
+      alreadyRegistered: false,
+      message: 'Registration successful',
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      const existingOrder = await Order.findOne({ paymentReference: reference });
+      if (existingOrder) {
+        return res.json({
+          success: true,
+          alreadyRegistered: true,
+          message: 'This email is already registered for this event. Check your inbox for your entry pass.',
+        });
+      }
+    }
+    console.error('[TICKET] Free registration error:', error.message);
+    return res.status(500).json({ message: 'Server error during registration' });
   }
 });
 

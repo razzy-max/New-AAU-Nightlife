@@ -780,7 +780,7 @@ function AdminTickets() {
                         <td style={{ padding: '15px' }}>{ticket.whatsapp}</td>
                         <td style={{ padding: '15px' }}>{ticket.ticketTypeName}</td>
                         <td style={{ padding: '15px', textAlign: 'right', fontWeight: 'bold' }}>
-                          ₦{ticket.ticketTypePrice.toLocaleString()}
+                          {ticket.ticketTypePrice > 0 ? `₦${ticket.ticketTypePrice.toLocaleString()}` : 'Free'}
                         </td>
                         <td style={{ padding: '15px', fontSize: '13px' }}>
                           {ticket.paymentTime

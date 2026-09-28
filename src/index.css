@@ -1240,6 +1240,20 @@ footer {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
+/* Shown on free-registration events so guests know there is nothing to pay */
+.free-event-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background-color: #2e9e5b;
+  color: #fff;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: bold;
+  letter-spacing: 1px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
 .event-date-badge .date {
   font-size: 0.9rem;
   line-height: 1.2;

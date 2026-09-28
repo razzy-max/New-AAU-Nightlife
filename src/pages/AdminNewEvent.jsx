@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import API_BASE_URL from '../config';
+import TicketingModePicker from '../components/TicketingModePicker';
 
 function AdminNewEvent() {
   const navigate = useNavigate();
@@ -17,7 +18,8 @@ function AdminNewEvent() {
     featured: false,
     published: true
   });
-  const [hasTicketing, setHasTicketing] = useState(false);
+  const [ticketMode, setTicketMode] = useState('none');
+  const hasTicketing = ticketMode === 'paid';
   const [tickets, setTickets] = useState([{ name: '', price: '' }]);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -67,7 +69,7 @@ function AdminNewEvent() {
     if (hasTicketing) {
       const validTickets = tickets.filter(t => t.name.trim() && t.price);
       if (validTickets.length === 0) {
-        newErrors.tickets = 'At least one valid ticket is required when ticketing is enabled';
+        newErrors.tickets = 'At least one ticket with a name and a price above ₦0 is required. For a free event, choose "Free registration".';
       }
     }
 
@@ -96,6 +98,7 @@ function AdminNewEvent() {
         const validTickets = tickets.filter(t => t.name.trim() && t.price);
         formDataToSend.append('tickets', JSON.stringify(validTickets));
       }
+      formDataToSend.append('isFreeRegistration', ticketMode === 'free' ? 'true' : 'false');
 
       // Add image file
       if (formData.image) {
@@ -315,16 +318,7 @@ function AdminNewEvent() {
           paddingTop: '20px',
           marginTop: '20px'
         }}>
-          <div className="form-group checkbox-group">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={hasTicketing}
-                onChange={(e) => setHasTicketing(e.target.checked)}
-              />
-              Enable Ticket Sales for This Event
-            </label>
-          </div>
+          <TicketingModePicker value={ticketMode} onChange={setTicketMode} />
 
           {hasTicketing && (
             <div style={{ marginTop: '20px' }}>

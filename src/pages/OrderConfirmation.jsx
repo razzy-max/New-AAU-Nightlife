@@ -65,24 +65,34 @@ function OrderConfirmation() {
   }
 
   const hasMultiple = (order?.tickets?.length || 0) > 1;
+  const isFree = Number(order.totalAmount || 0) === 0;
 
   return (
     <div className="order-confirmation-page">
       <div className="order-confirmation-card">
-        <h1>Payment Successful</h1>
-        <p>Your tickets are ready. A copy has been sent to {order.buyerEmail}.</p>
+        {isFree ? (
+          <>
+            <h1>You're Registered!</h1>
+            <p>Your free registration is confirmed. Your entry pass has been sent to {order.buyerEmail}.</p>
+          </>
+        ) : (
+          <>
+            <h1>Payment Successful</h1>
+            <p>Your tickets are ready. A copy has been sent to {order.buyerEmail}.</p>
+          </>
+        )}
 
         <div className="order-summary">
           <p><strong>Ticket Type:</strong> {order.ticketTypeName}</p>
           <p><strong>Quantity:</strong> {order.quantity}</p>
-          <p><strong>Total:</strong> N{Number(order.totalAmount || 0).toLocaleString()}</p>
+          <p><strong>{isFree ? 'Price' : 'Total'}:</strong> {isFree ? 'FREE' : `N${Number(order.totalAmount || 0).toLocaleString()}`}</p>
         </div>
 
         <div className="download-actions">
           {hasMultiple ? (
             <a className="rsvp-btn" href={`${API_BASE_URL}/api/orders/${orderId}/download`}>Download All Tickets (ZIP)</a>
           ) : (
-            <a className="rsvp-btn" href={`${API_BASE_URL}/api/tickets/${order.tickets[0]?.ticketId}/download`}>Download Ticket</a>
+            <a className="rsvp-btn" href={`${API_BASE_URL}/api/tickets/${order.tickets[0]?.ticketId}/download`}>{isFree ? 'Download Entry Pass' : 'Download Ticket'}</a>
           )}
         </div>
 

@@ -30,6 +30,35 @@ const upload = multer({
   }
 });
 
+const FREE_REGISTRATION_TICKET_NAME = 'Free Registration';
+
+// Normalizes the ticketing fields sent by the admin forms. Free-registration events
+// always carry a single price-0 ticket type so orders, tickets and lists work unchanged.
+const resolveTicketing = (body) => {
+  const isFreeRegistration = body.isFreeRegistration === true || body.isFreeRegistration === 'true';
+  if (isFreeRegistration) {
+    return {
+      isFreeRegistration: true,
+      hasTicketing: true,
+      tickets: [{ name: FREE_REGISTRATION_TICKET_NAME, price: 0 }],
+    };
+  }
+
+  let tickets = [];
+  if (body.tickets) {
+    try {
+      tickets = typeof body.tickets === 'string' ? JSON.parse(body.tickets) : body.tickets;
+    } catch (e) {
+      tickets = [];
+    }
+  }
+  tickets = (Array.isArray(tickets) ? tickets : []).filter(
+    (ticket) => ticket?.name?.trim() && Number(ticket.price) > 0
+  );
+
+  return { isFreeRegistration: false, hasTicketing: tickets.length > 0, tickets };
+};
+
 const buildSalesMonitorPath = (eventId, token) => `/sales-monitor/${eventId}?access=${encodeURIComponent(token)}`;
 
 const parseSalesQuery = (query) => {
@@ -93,7 +122,7 @@ const validateSalesAccess = async (eventId, accessToken) => {
     return { ok: false, status: 401, message: 'Missing access token' };
   }
 
-  const event = await Event.findById(eventId).select('+salesMonitorToken title date time location');
+  const event = await Event.findById(eventId).select('+salesMonitorToken title date time location isFreeRegistration');
   if (!event) {
     return { ok: false, status: 404, message: 'Event not found' };
   }
@@ -199,6 +228,7 @@ router.get('/:id/sales-monitor', async (req, res) => {
         date: access.event.date,
         time: access.event.time,
         location: access.event.location,
+        isFreeRegistration: Boolean(access.event.isFreeRegistration),
       },
       total: tickets.length,
       totalRevenue,
@@ -372,23 +402,12 @@ router.post('/', protect, admin, upload.single('image'), [
       imageData = `data:${imageMimeType};base64,${imageBuffer.toString('base64')}`;
     }
 
-    // Parse tickets if provided
-    let tickets = [];
-    if (req.body.tickets) {
-      try {
-        tickets = typeof req.body.tickets === 'string' ? JSON.parse(req.body.tickets) : req.body.tickets;
-      } catch (e) {
-        tickets = [];
-      }
-    }
-
     const eventData = {
       ...req.body,
       image: imageData,
       featured: req.body.featured === 'true' || req.body.featured === true,
       published: req.body.published === 'true' || req.body.published === true,
-      hasTicketing: tickets.length > 0,
-      tickets: tickets,
+      ...resolveTicketing(req.body),
     };
 
     // Remove old price field if exists
@@ -427,16 +446,9 @@ router.put('/:id', protect, admin, upload.single('image'), async (req, res) => {
     const event = await Event.findById(req.params.id);
 
     if (event) {
-      // Parse tickets if provided
-      if (req.body.tickets) {
-        try {
-          const tickets = typeof req.body.tickets === 'string' ? JSON.parse(req.body.tickets) : req.body.tickets;
-          req.body.tickets = tickets;
-          req.body.hasTicketing = tickets.length > 0;
-        } catch (e) {
-          req.body.tickets = [];
-          req.body.hasTicketing = false;
-        }
+      // Only touch ticketing when the form sent ticketing fields
+      if (req.body.tickets !== undefined || req.body.isFreeRegistration !== undefined) {
+        Object.assign(req.body, resolveTicketing(req.body));
       }
 
       // Handle image upload - convert to base64 if new file uploaded

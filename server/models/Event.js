@@ -45,6 +45,11 @@ const eventSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  // Free events: attendees register (name/email/phone) instead of paying via Paystack
+  isFreeRegistration: {
+    type: Boolean,
+    default: false,
+  },
   tickets: [new mongoose.Schema({
     name: String,
     price: Number,

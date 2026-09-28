@@ -418,6 +418,7 @@ function Home() {
             <div key={event._id} className={`event-preview-card stagger-item ${eventsVisible ? 'visible' : ''} delay-${Math.min(index + 1, 3)}`}>
               <div className="event-preview-image">
                 <img src={event.image} alt={event.title} loading="lazy" />
+                {event.isFreeRegistration && <div className="free-event-badge">FREE</div>}
                 <div className="event-preview-date">
                   {new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                 </div>

@@ -158,7 +158,11 @@ export const generateTicketPDF = async (ticket) => {
       doc.moveDown(0.2);
       doc.text(`WhatsApp: ${ticket.whatsapp}`);
       doc.moveDown(0.2);
-      doc.fillColor('#DAA520').text(`Price Paid: ₦${ticket.ticketTypePrice.toLocaleString()}`);
+      doc.fillColor('#DAA520').text(
+        ticket.ticketTypePrice > 0
+          ? `Price Paid: ₦${ticket.ticketTypePrice.toLocaleString()}`
+          : 'Admission: FREE (Registered)'
+      );
       doc.moveDown();
 
       // Footer
@@ -378,19 +382,28 @@ export const sendOrderTicketsEmail = async (order, tickets) => {
 
     const hiddenLinks = ticketLinks.slice(attachments.length);
 
-    const subject = `Your ${tickets.length} ticket(s) for ${tickets[0]?.eventTitle || 'AAU Nightlife Event'}`;
+    const eventTitle = tickets[0]?.eventTitle || 'AAU Nightlife Event';
+    const isFree = order.totalAmount === 0;
+    const subject = isFree
+      ? `You're registered for ${eventTitle} (Free Entry)`
+      : `Your ${tickets.length} ticket(s) for ${eventTitle}`;
     const html = `
         <div style="font-family: Georgia, serif; max-width: 650px; margin: 0 auto;">
           <div style="background-color: #DAA520; padding: 20px; text-align: center; border-radius: 8px 8px 0 0;">
-            <h1 style="margin: 0; color: black; font-size: 26px;">Tickets Confirmed</h1>
+            <h1 style="margin: 0; color: black; font-size: 26px;">${isFree ? 'Registration Confirmed' : 'Tickets Confirmed'}</h1>
           </div>
           <div style="background-color: #f9f9f9; padding: 24px; border-radius: 0 0 8px 8px; border: 1px solid #ddd; border-top: none;">
+            ${isFree ? `
+            <p style="margin-top: 0; color: #333;">Hi ${order.buyerName}, you're registered for <strong>${eventTitle}</strong>. This is a free event - nothing to pay.</p>
+            <p style="color: #666; line-height: 1.6; margin-bottom: 10px;">
+              Your entry pass is attached. Show it (printed or on your phone) at the venue.
+            </p>` : `
             <p style="margin-top: 0; color: #333;">Hi ${order.buyerName}, your order has been confirmed.</p>
             <p style="color: #666; line-height: 1.6; margin-bottom: 10px;">
               <strong>Quantity:</strong> ${order.quantity}<br />
               <strong>Ticket Type:</strong> ${order.ticketTypeName}<br />
               <strong>Total Paid:</strong> ₦${order.totalAmount.toLocaleString()}
-            </p>
+            </p>`}
             <p style="color: #666; margin-bottom: 6px;"><strong>Ticket IDs</strong></p>
             <ul style="color: #666; line-height: 1.7;">
               ${tickets.map((ticket) => `<li>${ticket.ticketId}</li>`).join('')}

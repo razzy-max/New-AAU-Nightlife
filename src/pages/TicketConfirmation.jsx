@@ -371,7 +371,11 @@ function TicketConfirmation() {
                 <strong>WhatsApp:</strong> {ticket.whatsapp}
               </p>
               <p style={{ color: '#333', margin: '0' }}>
-                <strong>Price Paid:</strong> ₦{ticket.ticketTypePrice.toLocaleString()}
+                {ticket.ticketTypePrice > 0 ? (
+                  <><strong>Price Paid:</strong> ₦{ticket.ticketTypePrice.toLocaleString()}</>
+                ) : (
+                  <><strong>Admission:</strong> FREE (Registered)</>
+                )}
               </p>
             </div>
           </div>

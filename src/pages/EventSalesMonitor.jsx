@@ -62,6 +62,7 @@ function EventSalesMonitor() {
   }, [eventId, queryString, accessToken]);
 
   const totalRevenue = tickets.reduce((sum, item) => sum + Number(item.ticketTypePrice || 0), 0);
+  const isFreeEvent = Boolean(eventInfo?.isFreeRegistration);
 
   const applyFilters = () => {
     const params = new URLSearchParams();
@@ -168,8 +169,10 @@ function EventSalesMonitor() {
         {!loading && !error && (
           <>
             <div className="admin-stats" style={{ marginBottom: '20px' }}>
-              <div className="stat-card"><h3>{tickets.length}</h3><p>Tickets Sold</p></div>
-              <div className="stat-card"><h3>N{totalRevenue.toLocaleString()}</h3><p>Total Revenue</p></div>
+              <div className="stat-card"><h3>{tickets.length}</h3><p>{isFreeEvent ? 'Registrations' : 'Tickets Sold'}</p></div>
+              {!isFreeEvent && (
+                <div className="stat-card"><h3>N{totalRevenue.toLocaleString()}</h3><p>Total Revenue</p></div>
+              )}
             </div>
 
             <div className="subscribers-table">
@@ -199,7 +202,7 @@ function EventSalesMonitor() {
                         <td>{ticket.email}</td>
                         <td>{ticket.whatsapp || '-'}</td>
                         <td>{ticket.ticketTypeName}</td>
-                        <td>N{Number(ticket.ticketTypePrice || 0).toLocaleString()}</td>
+                        <td>{Number(ticket.ticketTypePrice || 0) > 0 ? `N${Number(ticket.ticketTypePrice).toLocaleString()}` : 'Free'}</td>
                         <td>{ticket.paymentStatus}</td>
                         <td>{ticket.paymentTime ? new Date(ticket.paymentTime).toLocaleString() : '-'}</td>
                       </tr>

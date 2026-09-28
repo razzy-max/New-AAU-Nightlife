@@ -94,6 +94,7 @@ function Events() {
             <div key={event._id} className={`event-card stagger-item ${gridVisible ? 'visible' : ''} delay-${Math.min((index % 3) + 1, 3)}`}>
               <div className="event-image">
                 <img src={event.image} alt={event.title} loading="lazy" />
+                {event.isFreeRegistration && <div className="free-event-badge">FREE</div>}
                 <div className="event-date-badge">
                   <div className="date">{new Date(event.date).toLocaleDateString('en-US', { month: 'short' })}, {new Date(event.date).getDate()}</div>
                   <div className="time">{formatTime(event.time)}</div>
@@ -107,7 +108,7 @@ function Events() {
                   <p><strong>Contact:</strong> {event.contactEmail}</p>
                 </div>
                 <Link to={`/events/${event.slug || event._id}`} style={{ textDecoration: 'none' }}>
-                  <button className="rsvp-btn">RSVP Now</button>
+                  <button className="rsvp-btn">{event.isFreeRegistration ? 'Register Free' : 'RSVP Now'}</button>
                 </Link>
               </div>
             </div>

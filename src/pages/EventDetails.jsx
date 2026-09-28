@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import API_BASE_URL from '../config';
 import { formatTime } from '../utils/formatTime';
 import { getUserData } from '../utils/userAuth';
+import FreeRegistrationForm from '../components/FreeRegistrationForm';
 
 function EventDetails() {
   const { id } = useParams();
@@ -295,6 +296,11 @@ function EventDetails() {
             <p style={{ fontSize: '16px', marginBottom: '10px' }}>
               <strong>Contact:</strong> {event.contactEmail}
             </p>
+            {event.isFreeRegistration && (
+              <p style={{ fontSize: '16px', marginBottom: '10px', color: '#1e6b3a' }}>
+                <strong>Entry:</strong> FREE (registration required)
+              </p>
+            )}
           </div>
         </div>
 
@@ -317,7 +323,9 @@ function EventDetails() {
         </div>
 
         {/* Tickets Section */}
-        {event.hasTicketing && event.tickets && event.tickets.length > 0 ? (
+        {event.isFreeRegistration ? (
+          <FreeRegistrationForm event={event} />
+        ) : event.hasTicketing && event.tickets && event.tickets.length > 0 ? (
           <div
             style={{
               backgroundColor: '#fff',
