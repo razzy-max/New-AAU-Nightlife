@@ -375,6 +375,77 @@ router.get('/:id/image', async (req, res) => {
   }
 });
 
+// Link-preview crawlers (WhatsApp especially) silently drop og:images that are
+// too large (~300KB+) and fall back to the site icon. Serve a resized, compressed
+// JPEG for previews, cached in memory per event version.
+const OG_IMAGE_MAX_BYTES = 280 * 1024;
+const OG_IMAGE_CACHE_LIMIT = 50;
+const ogImageCache = new Map();
+
+const loadEventImageBuffer = async (image, req) => {
+  const base64Match = image.match(/^data:([^;]+);base64,(.+)$/);
+  if (base64Match) return Buffer.from(base64Match[2], 'base64');
+
+  const url = /^https?:\/\//i.test(image) ? image : `${req.protocol}://${req.get('host')}${image}`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Failed to fetch event image: ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+};
+
+const buildOgImage = async (source) => {
+  const { default: sharp } = await import('sharp');
+  let width = 1200;
+  let quality = 80;
+  let output;
+  // Step quality (then size) down until it fits under the crawler limit.
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    output = await sharp(source)
+      .rotate()
+      .resize({ width, height: width, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#000000' })
+      .jpeg({ quality, mozjpeg: true })
+      .toBuffer();
+    if (output.length <= OG_IMAGE_MAX_BYTES) break;
+    if (quality > 60) quality -= 10;
+    else width = Math.round(width * 0.8);
+  }
+  return output;
+};
+
+// @desc    Serve a small, crawler-friendly preview image for an event
+// @route   GET /api/events/:id/og-image
+// @access  Public
+router.get('/:id/og-image', async (req, res) => {
+  try {
+    const event = await resolveEventByIdOrSlug(Event, req.params.id, 'image updatedAt');
+
+    if (!event || !event.image) {
+      return res.redirect(302, `${getFrontendBaseUrl()}/logo.png`);
+    }
+
+    const cacheKey = `${event._id}:${event.updatedAt ? new Date(event.updatedAt).getTime() : ''}`;
+    let buffer = ogImageCache.get(cacheKey);
+    if (!buffer) {
+      buffer = await buildOgImage(await loadEventImageBuffer(event.image, req));
+      ogImageCache.set(cacheKey, buffer);
+      if (ogImageCache.size > OG_IMAGE_CACHE_LIMIT) {
+        ogImageCache.delete(ogImageCache.keys().next().value);
+      }
+    }
+
+    res.set({
+      'Content-Type': 'image/jpeg',
+      'Content-Length': buffer.length,
+      'Cache-Control': 'public, max-age=86400',
+    });
+    return res.end(buffer);
+  } catch (error) {
+    console.error('og-image error:', error);
+    // Fall back to the full-size image rather than nothing.
+    return res.redirect(302, `/api/events/${encodeURIComponent(req.params.id)}/image`);
+  }
+});
+
 // @desc    Create an event
 // @route   POST /api/events
 // @access  Private/Admin
